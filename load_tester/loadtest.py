@@ -1,3 +1,4 @@
+from os import times
 import asyncio, time, uuid
 import httpx
 
@@ -38,5 +39,6 @@ async def main():
     print(f"Average (ms): {sum(times) / len(times) * 1000:.0f}")
     print(f"p95 (ms):     {pct(0.95):.0f}")
     print(f"p99 (ms):     {pct(0.99):.0f}")
+    print("Slowest 5 (ms):", [int(t * 1000) for t in times[-5:]])
 
 asyncio.run(main())
