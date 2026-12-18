@@ -65,6 +65,36 @@ async def transfer(t: Transfer, tasks: BackgroundTasks,
     tasks.add_task(fake_bank, tid)
     return transfers[tid]
 
+@app.get("/transfers/{tid}")
+async def get_transfer(tid: str):
+    t = transfers.get(tid)
+    if not t:
+        raise HTTPException(404, "transfer not found")
+    amt = f"₦{t['amount']:,}"
+    holder = {"pending": "bank (in transit)", "needs_review": "bank (delayed)",
+              "received": "receiver", "reversed": "sender"}[t["status"]]
+    sender_msg = {
+        "pending": f"Your {amt} is on its way. Please don't pay again.",
+        "needs_review": f"The bank is slower than usual. Your {amt} is safe and being checked. Don't pay again.",
+        "received": f"Your {amt} was delivered.",
+        "reversed": f"The transfer failed. {amt} is back in your wallet.",
+    }[t["status"]]
+    receiver_msg = {
+        "pending": f"A payment of {amt} is on its way. Don't release the goods yet.",
+        "needs_review": f"The {amt} payment isn't confirmed yet. Please wait before releasing the goods.",
+        "received": f"You received {amt}. It's safe to release the goods.",
+        "reversed": "The payment failed. You were not paid.",
+    }[t["status"]]
+    age = time.time() - t["created_at"]
+    return {
+        "id": t["id"],
+        "status": t["status"],
+        "money_is_with": holder,
+        "seconds_until_review": max(0, round(TIMEOUT - age)) if t["status"] == "pending" else None,
+        "message_for_sender": sender_msg,
+        "message_for_receiver": receiver_msg,
+    }
+
 @app.get("/transfers")
 async def get_transfers():
     return list(transfers.values())
